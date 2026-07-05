@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NSE Pulse - Financial Intelligence Terminal</title>
+    
+    <!-- Favicon link based on SVG logo -->
+    <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+    
+    <!-- Google Fonts for sleek typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons via CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Chart.js for real-time visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="terminal-layout">
+        
+        <!-- Header Section -->
+        <header class="app-header">
+            <div class="header-logo">
+                <img src="/static/logo.svg" alt="NSE Pulse Logo" class="logo-image">
+                <div class="logo-text">
+                    <h1>NSE Pulse</h1>
+                    <span class="logo-subtitle">Real-Time Indian Market Intelligence Platform</span>
+                </div>
+            </div>
+            
+            <!-- Market Overview Indices Bar -->
+            <div class="header-indices" id="header-indices">
+                <div class="index-item">
+                    <span class="index-name">NIFTY 50</span>
+                    <span id="nifty-val" class="index-val">--</span>
+                    <span id="nifty-change" class="index-change">--</span>
+                </div>
+                <div class="index-item">
+                    <span class="index-name">SENSEX</span>
+                    <span id="sensex-val" class="index-val">--</span>
+                    <span id="sensex-change" class="index-change">--</span>
+                </div>
+                <div class="index-item">
+                    <span class="index-name">BANK NIFTY</span>
+                    <span id="banknifty-val" class="index-val">--</span>
+                    <span id="banknifty-change" class="index-change">--</span>
+                </div>
+            </div>
+            
+            <div class="header-status">
+                <div id="last-synced-container" class="last-synced-container">
+                    <span class="sync-label">Last Synced</span>
+                    <span id="last-synced-time" class="sync-time">--:--:-- IST</span>
+                </div>
+                <span id="current-ist-time" class="ist-time">--:--:-- IST</span>
+                <div id="market-status-badge" class="badge badge-disconnected">
+                    <span class="badge-dot"></span>
+                    <span id="market-status-text">Market: CLOSED</span>
+                </div>
+                <div id="connection-badge" class="badge badge-disconnected">
+                    <span class="badge-dot"></span>
+                    <span id="connection-status-text">Disconnected</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <div class="workspace-grid">
+            
+            <!-- Watchlist Sidebar (Left) -->
+            <aside class="workspace-sidebar left-sidebar">
+                <div class="panel-header">
+                    <h2>Watchlist</h2>
+                    <div class="search-box">
+                        <i data-lucide="search" class="search-icon"></i>
+                        <input type="text" id="watchlist-search" placeholder="Filter symbol / company...">
+                    </div>
+                </div>
+                <div id="stock-grid" class="stock-grid scrollable">
+                    <!-- Shimmering Skeleton Cards (displayed while loading initial WS state) -->
+                    <div class="skeleton-card">
+                        <div class="skeleton-header">
+                            <div class="skeleton skeleton-title"></div>
+                            <div class="skeleton skeleton-badge"></div>
+                        </div>
+                        <div class="skeleton skeleton-subtitle"></div>
+                        <div class="skeleton-details">
+                            <div class="skeleton skeleton-detail"></div>
+                            <div class="skeleton skeleton-detail"></div>
+                            <div class="skeleton skeleton-detail"></div>
+                            <div class="skeleton skeleton-detail"></div>
+                        </div>
+                    </div>
+                    <div class="skeleton-card">
+                        <div class="skeleton-header">
+                            <div class="skeleton skeleton-title"></div>
+                            <div class="skeleton skeleton-badge"></div>
+                        </div>
+                        <div class="skeleton skeleton-subtitle"></div>
+                        <div class="skeleton-details">
+                            <div class="skeleton skeleton-detail"></div>
+                            <div class="skeleton skeleton-detail"></div>
+                            <div class="skeleton skeleton-detail"></div>
+                            <div class="skeleton skeleton-detail"></div>
+                        </div>
+                    </div>
+                    <div class="skeleton-card">
+                        <div class="skeleton-header">
+                            <div class="skeleton skeleton-title"></div>
+                            <div class="skeleton skeleton-badge"></div>
+                        </div>
+                        <div class="skeleton skeleton-subtitle"></div>
+                        <div class="skeleton-details">
+                            <div class="skeleton skeleton-detail"></div>
+                            <div class="skeleton skeleton-detail"></div>
+                            <div class="skeleton skeleton-detail"></div>
+                            <div class="skeleton skeleton-detail"></div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+            
+            <!-- Main Core Area (Center) -->
+            <main class="workspace-main">
+                <!-- Trend Chart Panel -->
+                <section class="chart-section panel">
+                    <div class="panel-header chart-panel-header">
+                        <div class="chart-title-group">
+                            <h2 id="chart-stock-symbol">RELIANCE.NS</h2>
+                            <span class="chart-subtitle">Real-Time Price Trend (Today's 1-Min Interval)</span>
+                        </div>
+                        <div class="chart-actions">
+                            <span id="chart-price-display" class="chart-price">₹0.00</span>
+                        </div>
+                    </div>
+                    <div class="chart-container" id="chart-workspace">
+                        <!-- Chart Skeleton Shimmer -->
+                        <div class="skeleton-chart-overlay" id="chart-skeleton">
+                            <div class="spinner"></div>
+                            <p>Loading historical chart candles...</p>
+                        </div>
+                        <canvas id="stockTrendChart"></canvas>
+                    </div>
+                </section>
+                
+                <!-- Bottom News and Alerts Row -->
+                <div class="main-bottom-row">
+                    <!-- News Feed Section -->
+                    <section class="news-section panel">
+                        <div class="panel-header">
+                            <h2><i data-lucide="newspaper"></i> Market News Feed</h2>
+                        </div>
+                        <div class="news-list scrollable" id="market-news-feed">
+                            <div class="skeleton skeleton-text" style="width: 90%; margin: 10px;"></div>
+                            <div class="skeleton skeleton-text" style="width: 80%; margin: 10px;"></div>
+                            <div class="skeleton skeleton-text" style="width: 85%; margin: 10px;"></div>
+                        </div>
+                    </section>
+                    
+                    <!-- Alerts Log Feed Section -->
+                    <section class="alerts-log-section panel">
+                        <div class="panel-header">
+                            <h2><i data-lucide="history"></i> Live Triggered Alerts Log</h2>
+                            <button id="clear-log-btn" class="btn btn-secondary btn-sm">Clear Feed</button>
+                        </div>
+                        <div id="alerts-log-feed" class="alerts-log-feed scrollable">
+                            <div class="empty-log-state">
+                                <i data-lucide="bell" class="empty-bell-icon"></i>
+                                <p>No alerts triggered during this session</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </main>
+            
+            <!-- Controls Sidebar (Right) -->
+            <aside class="workspace-sidebar right-sidebar">
+                
+                <!-- Create Alert Panel -->
+                <div class="panel alert-creator-panel">
+                    <div class="panel-header">
+                        <h2><i data-lucide="bell-ring"></i> Create Price Alert</h2>
+                    </div>
+                    <form id="create-alert-form" class="alert-form">
+                        <div class="form-group">
+                            <label for="alert-symbol">Stock Symbol</label>
+                            <select id="alert-symbol" required>
+                                <option value="RELIANCE.NS">RELIANCE.NS (Reliance Industries)</option>
+                                <option value="TCS.NS">TCS.NS (Tata Consultancy Services)</option>
+                                <option value="INFY.NS">INFY.NS (Infosys Limited)</option>
+                                <option value="HDFCBANK.NS">HDFCBANK.NS (HDFC Bank Ltd)</option>
+                                <option value="ICICIBANK.NS">ICICIBANK.NS (ICICI Bank Ltd)</option>
+                                <option value="SBIN.NS">SBIN.NS (State Bank of India)</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="alert-condition">Trigger Condition</label>
+                                <select id="alert-condition" required>
+                                    <option value=">">Crosses Above (&gt;)</option>
+                                    <option value="<">Drops Below (&lt;)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="alert-threshold">Price Target (₹)</label>
+                                <input type="number" id="alert-threshold" step="0.01" min="0.01" placeholder="e.g. 2500.00" required>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary">
+                            <span>Set Alert</span>
+                            <i data-lucide="plus-circle"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Active Alerts Rules List Panel -->
+                <div class="panel active-alerts-panel">
+                    <div class="panel-header">
+                        <h2>Active Alerts Rules</h2>
+                    </div>
+                    <div class="table-container scrollable">
+                        <table class="alerts-table">
+                            <thead>
+                                <tr>
+                                    <th>Stock</th>
+                                    <th>Condition</th>
+                                    <th>Threshold</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="active-alerts-list">
+                                <tr class="skeleton-row">
+                                    <td colspan="4">
+                                        <div class="skeleton skeleton-text" style="width: 100%; margin: 5px 0;"></div>
+                                        <div class="skeleton skeleton-text" style="width: 90%; margin: 5px 0;"></div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Market Statistics Panel -->
+                <div class="panel market-stats-panel">
+                    <div class="panel-header">
+                        <h2>Market Statistics</h2>
+                    </div>
+                    <div class="stats-list">
+                        <div class="stats-item">
+                            <span>Advances / Declines</span>
+                            <span id="stats-adv-dec" class="stats-val">--</span>
+                        </div>
+                        <div class="stats-item">
+                            <span>Top Gainer</span>
+                            <span id="stats-top-gainer" class="stats-val text-success">--</span>
+                        </div>
+                        <div class="stats-item">
+                            <span>Top Loser</span>
+                            <span id="stats-top-loser" class="stats-val text-danger">--</span>
+                        </div>
+                    </div>
+                </div>
+                
+            </aside>
+            
+        </div>
+        
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>NSE Pulse • Real-Time Indian Market Intelligence Platform. Data sourced via yfinance. All calculations are executed locally.</p>
+        </footer>
+    </div>
+
+    <!-- Floating Top-Right Toast Container -->
+    <div id="notification-container" class="notification-container"></div>
+
+    <!-- Load Client Logic -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
