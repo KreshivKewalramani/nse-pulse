@@ -1,241 +1,267 @@
-# Real-Time Market Data Streamer
+<div align="center">
 
-A complete, high-performance, real-time stock price streaming and alerting system built using Python (FastAPI, WebSockets, and Asyncio) and modern Vanilla HTML5/CSS3/JavaScript.
+# NSE Pulse
 
-This project is completely self-contained and operates entirely locally without requiring any external services (like Docker, Redis, Kafka, or traditional databases). Instead, it simulates these patterns in memory using native Python asynchronous structures.
+### Real-Time Indian Market Intelligence Platform
+
+[![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![WebSockets](https://img.shields.io/badge/WebSockets-WS-010101?style=flat-square&logo=socket.io&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API)
+[![Chart.js](https://img.shields.io/badge/Chart.js-v4-FF6384?style=flat-square&logo=chartdotjs&logoColor=white)](https://www.chartjs.org)
+[![Yahoo Finance](https://img.shields.io/badge/Data_Source-Yahoo_Finance-720072?style=flat-square&logo=yahoo&logoColor=white)](https://finance.yahoo.com)
+[![Railway](https://img.shields.io/badge/Deployment-Railway-0B0D0E?style=flat-square&logo=railway&logoColor=white)](https://railway.app)
+[![MIT License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://choosealicense.com/licenses/mit/)
+[![GitHub Stars](https://img.shields.io/github/stars/KreshivKewalramani/nse-pulse?style=flat-square)](https://github.com/KreshivKewalramani/nse-pulse/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/KreshivKewalramani/nse-pulse?style=flat-square)](https://github.com/KreshivKewalramani/nse-pulse/network/members)
+
+[**Explore Live Dashboard**](https://nse-pulse-production.up.railway.app/)
+
+---
+</div>
+
+## Overview
+
+**NSE Pulse** is an event-driven market intelligence platform built for the Indian stock market. It streams live National Stock Exchange (NSE) market data, processes asynchronous user-defined price alerts, and visualizes market activity in real time. 
+
+By utilizing Python's `asyncio` framework for backend concurrency, WebSockets for low-latency client communication, and a clean, responsive single-page application (SPA) dashboard, the project represents a production-ready showcase of scalable event-driven engineering.
+
+The application pulls live NSE tickers and indices directly from Yahoo Finance, eliminating simulated data and mock tickers. The system is designed to handle high-frequency data pipelines while maintaining low processor overhead.
 
 ---
 
-## Architecture Overview
+## Architecture
 
-The system coordinates background workers, event queues, in-memory caches, WebSockets, and REST APIs:
+The application decouples data ingestion (producing) from data processing and notification (consuming) to prevent slow WebSocket operations or network issues from locking the data pipeline.
 
-```
-                    ┌────────────────────────┐
-                    │  Price Producer Task   │ (Runs every 1s, generates random walks)
-                    └───────────┬────────────┘
-                                │
-                        [Enqueue Updates]
-                                │
-                                ▼
-                    ┌────────────────────────┐
-                    │     asyncio.Queue      │ (Simulates Kafka broker)
-                    └───────────┬────────────┘
-                                │
-                       [Dequeue Updates]
-                                │
-                                ▼
-                    ┌────────────────────────┐
-                    │  Price Consumer Task   │
-                    └───────────┬────────────┘
-                                │
-          ┌─────────────────────┼─────────────────────┐
-          ▼                     ▼                     ▼
-┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
-│ In-Memory Cache  │  │   Alert Engine   │  │WebSocket Manager │
-│ (Simulates Redis │  │ (Matches rules,  │  │(Broadcasts live  │
-│  & Databases)    │  │  deactivates once│  │ prices & alerts) │
-│                  │  │  triggered)      │  │                  │
-└──────────────────┘  └──────────────────┘  └─────────┬────────┘
-                                                      │
-                                                      ▼ (WebSocket connection)
-                                            ┌──────────────────┐
-                                            │   Web Frontend   │ (HTML/CSS/JS with
-                                            │    Dashboard     │  real-time Chart.js)
-                                            └──────────────────┘
+```mermaid
+graph TD
+    YF[Yahoo Finance API] -->|Threadpool Async Poll| AP[Async Producer]
+    AP -->|Enqueue Update| AQ[asyncio.Queue]
+    AQ -->|Dequeue Update| AC[Async Consumer]
+    AC -->|Write cache| MC[In-Memory Cache]
+    AC -->|Evaluate rules| AE[Alert Engine]
+    AE -->|Trigger Notification| WM[WebSocket Connection Manager]
+    WM -->|Broadcast JSON| WS[WebSockets]
+    WS -->|Real-Time Push| FD[Frontend Dashboard]
+    API[FastAPI REST Router] -->|Read cache| MC
+    FD -->|REST CRUD Requests| API
 ```
 
-### Components:
-1. **Asyncio Queue (Kafka Broker)**: Serves as the message bus. The producer pushes stock updates to it, and the consumer processes them asynchronously.
-2. **In-Memory Cache (Redis)**: Python dictionaries that store:
-   - Current prices: `{ "AAPL": 174.52, "TSLA": 259.10, ... }`
-   - Price history: Keep last 30 readings of each stock to draw historical trends on load.
-   - Alert rules: Active threshold values registered by users.
-   - Triggered alert history: Stores the last 50 triggered alerts for log audits.
-3. **WebSockets Manager**: Maintains connection pools, handles client connection state, and broadcasts events simultaneously.
-4. **Interactive Dashboard**: A glassmorphic dark-theme single page application with visual green/red flash effects on price ticks, interactive charts (using Chart.js), rule registration, and live log banners with synthetic Audio Context sounds when alerts trigger.
+### Decoupled Data Pipeline
+
+1. **Yahoo Finance Source**: Real-time quotes and historical candles are fetched in worker threads (`asyncio.to_thread`) to avoid blocking the event loop.
+2. **Async Producer**: Fetches prices sequentially for a list of stocks and market indices (round-robin every 2 seconds) and feeds the queue.
+3. **Queue Broker (`asyncio.Queue`)**: A lightweight, in-memory queue that acts as a thread-safe message broker between tasks.
+4. **Async Consumer & Alert Engine**: Evaluates current prices against user threshold rules and updates the application state.
+5. **WebSocket Connection Manager**: Manages active browser connections and broadcasts JSON updates.
 
 ---
 
-## Getting Started
+## Features
 
-### Prerequisites
-- Python 3.9+
-- A web browser (Chrome, Firefox, Edge, etc.)
+- **Live NSE Stock Prices**: Real-time quotes for major tickers (`RELIANCE.NS`, `TCS.NS`, `INFY.NS`, `HDFCBANK.NS`, `ICICIBANK.NS`, and `SBIN.NS`).
+- **Index Benchmarks**: Direct monitoring of benchmark indices `NIFTY 50` (`^NSEI`) and `SENSEX` (`^BSESN`).
+- **Interactive Dashboards**: Modern, dark-themed trading terminal interface built using vanilla JavaScript and CSS.
+- **Historical Intraday Charts**: Seeded on startup with 1-minute interval candles for the current trading day.
+- **TradingView-style Chart Experience**: Canvas-based line chart rendering with smooth updates powered by Chart.js.
+- **Real-Time WebSocket Streaming**: Instantaneous price ticks and system events pushed directly to all active clients.
+- **Asynchronous Producer-Consumer Pipeline**: Modular architecture designed for high scalability and throughput.
+- **Live Price Alerts**: REST API-driven CRUD for alerts, processed instantly when price targets are breached.
+- **Previous Close Calculations**: Automatic tracking of opening prices, daily highs, daily lows, and session changes.
+- **Market Status Detection**: Active calculation determining if the Indian Stock Market is `LIVE` or `CLOSED` based on IST operating hours (9:15 AM to 3:30 PM, Monday to Friday).
+- **Responsive Layout**: Designed for optimal scaling across mobile devices, tablets, and desktop terminals.
+- **Railway Deployment**: Configured for automated production hosting and deployment.
 
-### 1. Install Dependencies
-Navigate to the project root and install the required Python dependencies:
+---
+
+## Tech Stack
+
+| Tier | Tech | Description |
+| :--- | :--- | :--- |
+| **Backend** | Python, FastAPI | ASGI framework providing highly-concurrent async execution and robust validation |
+| **Concurrency** | `asyncio` | Core concurrency runner for coroutines, queues, and task workers |
+| **Real-time API** | WebSockets | Bidirectional persistent communication channels |
+| **Data API** | `yfinance` | Direct integration layer with Yahoo Finance web scraping and API endpoints |
+| **Frontend** | HTML5, CSS3, Vanilla JS | High-performance, lightweight SPA code with zero external CSS frameworks |
+| **Charts** | Chart.js | Dynamic, responsive chart renderer for intraday price lines |
+| **Hosting** | Railway | Production PaaS supporting auto-builds, environment config, and logs |
+| **Version Control**| Git / GitHub | Distributed version control and CI/CD triggers |
+
+---
+
+## Project Structure
+
+```
+nse-pulse/
+├── app.py                  # FastAPI server, WebSockets, background tasks (Producer/Consumer)
+├── requirements.txt        # Backend dependencies
+├── LICENSE                 # Project license
+├── .env                    # Local environment config
+├── .gitignore              # Ignored files for version control
+└── static/                 # Frontend assets
+    ├── index.html          # Main SPA interface
+    ├── style.css           # Vanilla CSS layout and animations
+    ├── app.js              # State management and charts logic
+    └── logo.svg            # Custom SVG branding
+```
+
+---
+
+## Screenshots
+
+<details>
+<summary><b>Click to expand screenshots</b></summary>
+
+### Dashboard
+![Dashboard Placeholder](https://via.placeholder.com/1200x600/1e222d/ffffff?text=NSE+Pulse+-+Main+Terminal+Dashboard)
+
+### Market Overview
+![Market Overview Placeholder](https://via.placeholder.com/1200x400/1e222d/ffffff?text=NSE+Pulse+-+Indices+and+Tickers+Grid)
+
+### Interactive Charts
+![Interactive Charts Placeholder](https://via.placeholder.com/1200x500/1e222d/ffffff?text=NSE+Pulse+-+TradingView-Style+Intraday+Charts)
+
+### Alerts
+![Alerts Placeholder](https://via.placeholder.com/1200x400/1e222d/ffffff?text=NSE+Pulse+-+Create+and+Manage+Trigger+Rules)
+
+### Watchlist
+![Watchlist Placeholder](https://via.placeholder.com/1200x400/1e222d/ffffff?text=NSE+Pulse+-+Dynamic+Tickers+Watchlist)
+
+</details>
+
+---
+
+## API Documentation
+
+The REST endpoints enable management of custom stock alerts.
+
+### REST Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/stocks` | Returns the current cached prices, daily parameters (open, high, low, volume), session change percent, and 1-minute historical intraday data for all symbols. |
+| `GET` | `/api/alerts` | Retrieves all active alert rules configured by users. |
+| `POST` | `/api/alerts` | Configures a new price alert rule for verification. |
+| `DELETE`| `/api/alerts/{id}` | Removes a specific alert rule by its UUID. |
+| `GET` | `/api/alerts/history` | Retrieves the chronological log of the last 50 triggered alerts. |
+
+#### Create Alert payload (`POST /api/alerts`)
+```json
+{
+  "symbol": "RELIANCE.NS",
+  "condition": ">",
+  "threshold": 2600.00
+}
+```
+
+---
+
+## WebSocket Events
+
+Persistent browser connections utilize `/ws` for bi-directional communication.
+
+### Broadcast Messages
+
+| Event Name | Sent By | Description |
+| :--- | :--- | :--- |
+| `initial_state` | Server | Transmitted immediately on connection. Seeds the client dashboard with prices, alerts rules, alerts history, and market session details. |
+| `price_update` | Server | Transmitted when a symbol finishes polling. Pushes the price, calculated change, daily high/low, and market status to the dashboard. |
+| `alert_rules_updated` | Server | Transmitted upon creation or deletion of alert rules to synchronize active states across all connected browsers. |
+| `alert_triggered` | Server | Transmitted instantly when the consumer evaluates a price crossing the user-defined threshold. |
+
+---
+
+## Installation & Setup
+
+### Deployed Production Application (Recommended)
+Explore the fully deployed production platform running on cloud infrastructure:
+👉 **[NSE Pulse Live Platform](https://nse-pulse-production.up.railway.app/)**
+
+### Local Development
+
+#### Prerequisites
+* Python 3.9+ installed
+* Git
+
+#### 1. Clone the repository
 ```bash
+git clone https://github.com/KreshivKewalramani/nse-pulse.git
+cd nse-pulse
+```
+
+#### 2. Configure Virtual Environment & Install Dependencies
+```bash
+python -m venv venv
+# On Windows
+venv\Scripts\activate
+# On Linux/macOS
+source venv/bin/activate
+
 pip install -r requirements.txt
 ```
 
-### 2. Run the Server
-Launch the FastAPI server using Uvicorn:
+#### 3. Run the Server
 ```bash
 uvicorn app:app --reload
 ```
-You should see logging messages indicating that the server has started and background producer/consumer workers are running.
 
-### 3. Open the Dashboard
-Open your web browser and navigate to:
-```url
-http://localhost:8000
-```
-- Open multiple tabs/windows to witness synchronized real-time price updates running in parallel across all sessions!
+#### 4. Open the Interface
+Navigate to `http://127.0.0.1:8000` inside your browser. No external API keys are required as `yfinance` fetches data from public endpoints.
 
 ---
 
-## REST API Documentation
+## Performance & Scalability
 
-The server exposes REST APIs for managing alert configurations.
+NSE Pulse has been designed from the ground up to reflect a real-world system architecture, using design patterns that scale:
 
-### 1. Get Live Stock States
-Retrieves current market data for all supported stocks, including initialization references, changes, and their past 30-second ticks.
-- **URL**: `/api/stocks`
-- **Method**: `GET`
-- **Response Example**:
-  ```json
-  {
-    "stocks": [
-      {
-        "symbol": "AAPL",
-        "price": 175.25,
-        "initial_price": 175.0,
-        "change": 0.25,
-        "change_pct": 0.14,
-        "history": [
-          { "price": 175.0, "timestamp": "2026-07-06T00:30:00.000" },
-          { "price": 175.25, "timestamp": "2026-07-06T00:30:01.000" }
-        ]
-      }
-    ]
-  }
-  ```
-
-### 2. Create Alert Rule
-Registers a new alert rule for a stock symbol. Available operators are `>` (Crosses Above) or `<` (Drops Below).
-- **URL**: `/api/alerts`
-- **Method**: `POST`
-- **Headers**: `Content-Type: application/json`
-- **Payload Schema**:
-  ```json
-  {
-    "symbol": "TSLA",
-    "condition": "<",
-    "threshold": 255.50
-  }
-  ```
-- **Response Example (`201 Created`)**:
-  ```json
-  {
-    "id": "2d7b88fa-ec71-4a1d-8451-9ef0d4d989fb",
-    "symbol": "TSLA",
-    "condition": "<",
-    "threshold": 255.5,
-    "active": true,
-    "created_at": "2026-07-06T00:30:05.123456"
-  }
-  ```
-
-### 3. Retrieve Alert Rules
-Retrieves all configured alert rules (both active and inactive).
-- **URL**: `/api/alerts`
-- **Method**: `GET`
-- **Response Example**:
-  ```json
-  [
-    {
-      "id": "2d7b88fa-ec71-4a1d-8451-9ef0d4d989fb",
-      "symbol": "TSLA",
-      "condition": "<",
-      "threshold": 255.5,
-      "active": true,
-      "created_at": "2026-07-06T00:30:05.123456"
-    }
-  ]
-  ```
-
-### 4. Delete Alert Rule
-Removes a specific rule.
-- **URL**: `/api/alerts/{alert_id}`
-- **Method**: `DELETE`
-- **Response Example**:
-  ```json
-  {
-    "message": "Alert rule 2d7b88fa-ec71-4a1d-8451-9ef0d4d989fb successfully deleted."
-  }
-  ```
-
-### 5. Get Triggered Alerts History
-Retrieves the historical log of alerts that have fired during this server session (capped at the last 50 triggers).
-- **URL**: `/api/alerts/history`
-- **Method**: `GET`
+- **Why `asyncio.Queue`?**
+  In market data systems, network bottlenecks or slow consumers must not halt ingestion. Using `asyncio.Queue` implements an in-memory message broker pattern. Data fetches are non-blocking, and if client broadcasts face temporary latency, the queue acts as an ingestion buffer.
+- **Scaling to Apache Kafka**:
+  The Producer task can be extracted into an independent microservice writing to an Apache Kafka topic. The Consumer tasks can then run as scaled worker pods in a cluster, consuming from Kafka partitions.
+- **Scaling to Redis**:
+  The Python in-memory cache dictionaries (`prices_cache`, `price_history`, `alert_rules`) are mapped to represent key-value structures. By substituting these with a Redis cluster, the backend can be run in multiple stateless Docker containers behind a load balancer without loss of state.
+- **Modular Services**:
+  Clear division of responsibilities (Ingestion, Processing, Cache, Notifications, REST Routing) facilitates microservice refactoring.
 
 ---
 
-## WebSocket Events Specification
+## Future Roadmap
 
-The client connects to `/ws` to stream real-time JSON packets.
-
-### 1. `initial_state` (Server-to-Client)
-Fires immediately on WebSocket handshake. Returns full market status and alert rule logs to build the dashboard immediately.
-```json
-{
-  "type": "initial_state",
-  "data": {
-    "prices": { ... },
-    "alerts": [ ... ],
-    "triggered_alerts": [ ... ]
-  }
-}
-```
-
-### 2. `price_update` (Server-to-Client)
-Fires whenever a stock ticks.
-```json
-{
-  "type": "price_update",
-  "data": {
-    "symbol": "NVDA",
-    "price": 421.43,
-    "change": 1.43,
-    "change_pct": 0.34,
-    "timestamp": "2026-07-06T00:30:10.551221"
-  }
-}
-```
-
-### 3. `alert_triggered` (Server-to-Client)
-Fires instantly when a stock price satisfies an active rule threshold. Triggered rules are marked `active: false` on the server to prevent recurring alert spam.
-```json
-{
-  "type": "alert_triggered",
-  "data": {
-    "id": "e6741b6c-8515-4ba2-b258-c0b8b0e77d20",
-    "alert_id": "2d7b88fa-ec71-4a1d-8451-9ef0d4d989fb",
-    "symbol": "TSLA",
-    "condition": "<",
-    "threshold": 255.5,
-    "price": 255.32,
-    "timestamp": "2026-07-06T00:30:12.115432"
-  }
-}
-```
-
-### 4. `alert_rules_updated` (Server-to-Client)
-Fires whenever user interaction alters active rules (adding or deleting rules).
-```json
-{
-  "type": "alert_rules_updated",
-  "data": [ ... ]
-}
-```
+- [ ] **Portfolio Tracking**: Support portfolios with buy/sell transactions and overall equity curves.
+- [ ] **User Authentication**: Secure token-based access and user profiles.
+- [ ] **Redis Backend**: Shift in-memory structures to a managed Redis instance.
+- [ ] **Apache Kafka Pipeline**: Integrate Apache Kafka for high-throughput distributed message brokering.
+- [ ] **Dockerization**: Containerize FastAPI application for simple replication.
+- [ ] **Kubernetes Configs**: Implement YAML templates for horizontal scale on K8s clusters.
+- [ ] **Financial News integration**: RSS feeds matching active symbols directly on the charts dashboard.
+- [ ] **Sector Grouping**: Dashboard grouping showing performance by sectors (Banking, IT, Energy).
 
 ---
 
-## Design Highlights
+## Why This Project?
 
-1. **Responsive Glassmorphism**: High-end styling inspired by modern crypto/stock broker trading terminals. The grid is responsive and adapts dynamically from mobile viewports to widescreen desktops.
-2. **Double-Tick Visual cues**: Stock grid cards flash neon emerald-green when a price increases and neon rose-red when a price decreases, helping users identify market movements immediately.
-3. **Smooth Micro-Animations**: Interactivity states (button hovers, active rules transitions, table deletions, and card select clicks) are accompanied by smooth CSS translations.
-4. **Beep Alarm Synthesizer**: The dashboard uses the web browser's **Web Audio API** (`OscillatorNode` and `GainNode`) to generate real-time chime notifications when alerts trigger without loading heavy external sound audio files.
+NSE Pulse demonstrates advanced backend engineering skills relevant to enterprise financial architectures:
+- **Asynchronous Event-Loops**: Extensive usage of Python's async core for handling concurrent WebSocket lines, HTTP requests, and background task loops.
+- **Asynchronous Thread Execution**: Thread execution delegation for CPU/IO heavy external APIs (`yfinance` synchronous requests) using thread pools (`asyncio.to_thread`) to ensure the server remains responsive.
+- **Decoupled System Patterns**: Separating concerns between data producer and alert processing prevents connection drops from affecting data sanity.
+- **Real-Time Data Distribution**: Low-latency communication over duplex WebSocket connections.
+
+---
+
+## Author
+
+<div align="center">
+
+### Kreshiv Kewalramani
+**Computer Science & Financial Technology | MIT Manipal**
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Kreshiv_Kewalramani-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/kreshiv-kewalramani/)
+[![Email](https://img.shields.io/badge/Email-kreshiv.kewalramani%40gmail.com-D14836?style=flat-square&logo=gmail&logoColor=white)](mailto:kreshiv.kewalramani@gmail.com)
+
+</div>
+
+---
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
