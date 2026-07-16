@@ -103,31 +103,6 @@ nse-pulse/
     ├── style.css           # Vanilla CSS layout and animations
     ├── app.js              # State management and charts logic
     └── logo.svg            # Custom SVG branding
-```
-
----
-
-## Screenshots
-
-<details>
-<summary><b>Click to expand screenshots</b></summary>
-
-### Dashboard
-![Dashboard Placeholder](https://via.placeholder.com/1200x600/1e222d/ffffff?text=NSE+Pulse+-+Main+Terminal+Dashboard)
-
-### Market Overview
-![Market Overview Placeholder](https://via.placeholder.com/1200x400/1e222d/ffffff?text=NSE+Pulse+-+Indices+and+Tickers+Grid)
-
-### Interactive Charts
-![Interactive Charts Placeholder](https://via.placeholder.com/1200x500/1e222d/ffffff?text=NSE+Pulse+-+TradingView-Style+Intraday+Charts)
-
-### Alerts
-![Alerts Placeholder](https://via.placeholder.com/1200x400/1e222d/ffffff?text=NSE+Pulse+-+Create+and+Manage+Trigger+Rules)
-
-### Watchlist
-![Watchlist Placeholder](https://via.placeholder.com/1200x400/1e222d/ffffff?text=NSE+Pulse+-+Dynamic+Tickers+Watchlist)
-
-</details>
 
 ---
 
